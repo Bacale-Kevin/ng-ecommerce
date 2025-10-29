@@ -5,6 +5,7 @@
 // custom components at https://material.angular.dev/guide/theming
 @use 'tailwindcss';
 @use '@angular/material' as mat;
+@use '@ngxpert/hot-toast/styles';
 
 html {
   @include mat.theme(
@@ -176,3 +177,4 @@ mat-sidenav {
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 1rem;
 }
+

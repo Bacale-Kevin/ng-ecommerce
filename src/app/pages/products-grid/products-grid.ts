@@ -1,10 +1,12 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Product } from '../../models/product';
 import { ProductCard } from '../../components/product-card/product-card';
 import { MatSidenavContainer, MatSidenavContent, MatSidenav } from '@angular/material/sidenav';
 import { MatNavList, MatListItem, MatListItemTitle } from '@angular/material/list';
 import { RouterLink } from '@angular/router';
 import { TitleCasePipe } from '@angular/common';
+import { EcommerceStore } from '../../ecommerce-store';
+import { ToggleWishlistButton } from "../../components/toggle-wishlist-button/toggle-wishlist-button";
 
 @Component({
   selector: 'app-products-grid',
@@ -18,7 +20,8 @@ import { TitleCasePipe } from '@angular/common';
     MatListItemTitle,
     RouterLink,
     TitleCasePipe,
-  ],
+    ToggleWishlistButton
+],
   template: ` <mat-sidenav-container>
       <mat-sidenav mode="side" opened="true">
         <div class="p-6">
@@ -43,10 +46,14 @@ import { TitleCasePipe } from '@angular/common';
       </mat-sidenav>
       <mat-sidenav-content class="bg-gray-100 p-6 h-full">
         <h1 class="text-2xl font-bold text-gray-900 mb-1">{{ category() | titlecase }}</h1>
-        <p class="text-base text-gray-600 mb-6">{{ filteredProduct().length }} products found</p>
+        <p class="text-base text-gray-600 mb-6">
+          {{ store.filteredProduct().length }} products found
+        </p>
         <div class="responsive-grid">
-          @for (product of filteredProduct(); track product.id) {
-          <app-product-card [product]="product" />
+          @for (product of store.filteredProduct(); track product.id) {
+          <app-product-card [product]="product">
+            <app-toggle-wishlist-button class="!absolute z-10 top-3 right-3" [product]="product" />
+          </app-product-card>
           }
         </div>
       </mat-sidenav-content>
@@ -58,133 +65,11 @@ import { TitleCasePipe } from '@angular/common';
 export default class ProductsGrid {
   category = input<string>('all');
 
-  products = signal<Product[]>([
-    {
-      id: '1',
-      name: 'Wireless Bluetooth Headphones',
-      price: 89.99,
-      imageUrl: 'https://picsum.photos/id/1080/300/300',
-      rating: 4.5,
-      reviewCount: 128,
-      inStock: true,
-      category: 'electronics',
-      description:
-        'High-quality wireless headphones with noise cancellation and 30-hour battery life for immersive audio experience.',
-    },
-    {
-      id: '2',
-      name: 'Classic Cotton T-Shirt',
-      price: 24.99,
-      imageUrl: 'https://picsum.photos/id/21/300/300',
-      rating: 4.2,
-      reviewCount: 89,
-      inStock: true,
-      category: 'clothing',
-      description:
-        'Comfortable 100% cotton t-shirt available in multiple colors, perfect for everyday wear.',
-    },
-    {
-      id: '3',
-      name: 'Stainless Steel Water Bottle',
-      price: 32.5,
-      imageUrl: 'https://picsum.photos/id/30/300/300',
-      rating: 4.7,
-      reviewCount: 256,
-      inStock: false,
-      category: 'sports & Outdoors',
-      description:
-        'Durable insulated water bottle that keeps drinks cold for 24 hours or hot for 12 hours.',
-    },
-    {
-      id: '4',
-      name: 'Mechanical Gaming Keyboard',
-      price: 129.99,
-      imageUrl: 'https://picsum.photos/id/180/300/300',
-      rating: 4.8,
-      reviewCount: 312,
-      inStock: true,
-      category: 'electronics',
-      description:
-        'RGB mechanical keyboard with customizable keys and fast response time for competitive gaming.',
-    },
-    {
-      id: '5',
-      name: 'Organic Coffee Beans',
-      price: 18.75,
-      imageUrl: 'https://picsum.photos/id/312/300/300',
-      rating: 4.4,
-      reviewCount: 167,
-      inStock: true,
-      category: 'food & Beverages',
-      description:
-        'Premium organic Arabica coffee beans, medium roast with notes of chocolate and caramel.',
-    },
-    {
-      id: '6',
-      name: 'Yoga Mat Premium',
-      price: 45.0,
-      imageUrl: 'https://picsum.photos/id/96/300/300',
-      rating: 4.6,
-      reviewCount: 203,
-      inStock: true,
-      category: 'sports & Outdoors',
-      description:
-        'Non-slip eco-friendly yoga mat with excellent cushioning and alignment markers for perfect poses.',
-    },
-    {
-      id: '7',
-      name: 'Smart Fitness Watch',
-      price: 199.99,
-      imageUrl: 'https://picsum.photos/id/65/300/300',
-      rating: 4.3,
-      reviewCount: 421,
-      inStock: true,
-      category: 'electronics',
-      description:
-        'Advanced fitness tracker with heart rate monitoring, GPS, and smartphone connectivity.',
-    },
-    {
-      id: '8',
-      name: 'Ceramic Plant Pot',
-      price: 28.99,
-      imageUrl: 'https://picsum.photos/id/292/300/300',
-      rating: 4.1,
-      reviewCount: 74,
-      inStock: false,
-      category: 'home & Garden',
-      description:
-        'Handcrafted ceramic pot with drainage hole, perfect for indoor plants and succulents.',
-    },
-    {
-      id: '9',
-      name: 'Wireless Phone Charger',
-      price: 39.99,
-      imageUrl: 'https://picsum.photos/id/258/300/300',
-      rating: 4.0,
-      reviewCount: 156,
-      inStock: true,
-      category: 'electronics',
-      description:
-        'Fast wireless charging pad compatible with all Qi-enabled devices with safety protection.',
-    },
-    {
-      id: '10',
-      name: 'Leather Wallet',
-      price: 59.95,
-      imageUrl: 'https://picsum.photos/id/209/300/300',
-      rating: 4.9,
-      reviewCount: 98,
-      inStock: true,
-      category: 'accessories',
-      description:
-        'Genuine leather wallet with multiple card slots and RFID protection for security.',
-    },
-  ]);
-
-  filteredProduct = computed(() => {
-    if (this.category() === 'all') return this.products();
-    return this.products().filter((p) => p.category === this.category().toLowerCase());
-  });
+  store = inject(EcommerceStore);
 
   categories = signal<string[]>(['all', 'electronics', 'clothing', 'accessories', 'home']);
+
+  constructor() {
+    this.store.setCategory(this.category);
+  }
 }
