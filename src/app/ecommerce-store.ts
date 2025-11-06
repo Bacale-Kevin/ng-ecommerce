@@ -10,12 +10,14 @@ import {
 } from '@ngrx/signals';
 import { produce } from 'immer';
 import { Toaster } from './service/toaster';
+import { CartItem } from './models/cart';
 
 //Interface
 export type EcommerceState = {
   products: Product[];
   category: string;
   wishListItems: Product[];
+  cartItems: CartItem[];
 };
 
 export const EcommerceStore = signalStore(
@@ -149,16 +151,20 @@ export const EcommerceStore = signalStore(
     ],
     category: 'all',
     wishListItems: [],
+    cartItems: [],
   } as EcommerceState),
 
   //withComputed holds reactive values that needs to be re-rendered
-  withComputed(({ category, products, wishListItems }) => ({
+  withComputed(({ category, products, wishListItems, cartItems }) => ({
     filteredProduct: computed(() => {
       if (category() === 'all') return products();
 
       return products().filter((p) => p.category === category().toLowerCase());
     }),
     wishListCount: computed(() => wishListItems().length),
+    // accumulator is the previous value with initial value set to 0 + plus current quantity.
+    // So when the quantity changes we add the previous quantity plus the current one to get the total cartItems count
+    cartItemsCount: computed(() => cartItems().reduce((acc, item) => acc + item.quantity, 0)),
   })),
 
   withMethods((store, toaster = inject(Toaster)) => ({
@@ -176,17 +182,80 @@ export const EcommerceStore = signalStore(
       patchState(store, { wishListItems: updatedWishListItems });
       toaster.success('Product added to wishlist');
     },
+
     removeFromWishList: (product: Product) => {
       patchState(store, {
         wishListItems: store.wishListItems().filter((p) => p.id !== product.id),
       });
       toaster.success('Product removed from wishlist');
     },
+
     clearWishlist: () => {
       patchState(store, {
         wishListItems: [],
       });
       toaster.success(' All product removed from wishlist');
+    },
+
+    addToCart: (product: Product, quantity = 1) => {
+      //checking if the product already exist in the cartItems if it does not exist '-1' is returned
+      const existingItemIndex = store.cartItems().findIndex((i) => i.product.id === product.id);
+
+      const updatedCartItems = produce(store.cartItems(), (draft) => {
+        //In case there's already a product in the cardItems just update the quantity
+        if (existingItemIndex !== -1) {
+          draft[existingItemIndex].quantity += quantity; //Increase the quantity by 1
+          return; // after updating the quantity return
+        }
+
+        // Add product and quantity to cartItem
+        draft.push({
+          product: product,
+          quantity: quantity,
+        });
+      });
+
+      patchState(store, { cartItems: updatedCartItems });
+      toaster.success(existingItemIndex !== -1 ? 'Product added again' : 'Product added to cart');
+      console.log(store.cartItems());
+    },
+
+    setItemQuantity(params: { productId: string; quantity: number }) {
+      const index = store.cartItems().findIndex((c) => c.product.id === params.productId);
+      const updated = produce(store.cartItems(), (draft) => {
+        draft[index].quantity = params.quantity;
+      });
+
+      patchState(store, { cartItems: updated });
+    },
+
+    addAllWishListToCart: () => {
+      const updatedCartItems = produce(store.cartItems(), (draft) => {
+        store.wishListItems().forEach((p) => {
+          if (!draft.find((c) => c.product.id === p.id)) {
+            draft.push({ product: p, quantity: 1 });
+          }
+        });
+      });
+
+      patchState(store, { cartItems: updatedCartItems, wishListItems: [] });
+    },
+
+    moveWishlist: (product: Product) => {
+      const updatedCartItems = store.cartItems().filter((p) => p.product.id !== product.id);
+      const updatedWishListItems = produce(store.wishListItems(), (draft) => {
+        if (!draft.find((p) => p.id === product.id)) {
+          draft.push(product);
+        }
+      });
+
+      patchState(store, { wishListItems: updatedWishListItems, cartItems: updatedCartItems });
+    },
+
+    removeFromCart: (product: Product) => {
+      patchState(store, {
+        cartItems: store.cartItems().filter((c) => c.product.id !== product.id),
+      });
     },
   }))
 );
