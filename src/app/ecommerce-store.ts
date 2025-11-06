@@ -166,6 +166,7 @@ export const EcommerceStore = signalStore(
       patchState(store, { category });
     }),
     addToWishList: (product: Product) => {
+      // The 'produce' from immerjs makes a copy of the wishListItems
       const updatedWishListItems = produce(store.wishListItems(), (draf) => {
         if (!draf.find((p) => p.id === product.id)) {
           draf.push(product);

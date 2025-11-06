@@ -6,7 +6,7 @@ import { MatNavList, MatListItem, MatListItemTitle } from '@angular/material/lis
 import { RouterLink } from '@angular/router';
 import { TitleCasePipe } from '@angular/common';
 import { EcommerceStore } from '../../ecommerce-store';
-import { ToggleWishlistButton } from "../../components/toggle-wishlist-button/toggle-wishlist-button";
+import { ToggleWishlistButton } from '../../components/toggle-wishlist-button/toggle-wishlist-button';
 
 @Component({
   selector: 'app-products-grid',
@@ -20,8 +20,8 @@ import { ToggleWishlistButton } from "../../components/toggle-wishlist-button/to
     MatListItemTitle,
     RouterLink,
     TitleCasePipe,
-    ToggleWishlistButton
-],
+    ToggleWishlistButton,
+  ],
   template: ` <mat-sidenav-container>
       <mat-sidenav mode="side" opened="true">
         <div class="p-6">
@@ -63,6 +63,7 @@ import { ToggleWishlistButton } from "../../components/toggle-wishlist-button/to
   styles: ``,
 })
 export default class ProductsGrid {
+  // category matches this route parameter name category --> 'path: 'products/:category',' whenever the routes changes the variable category updates automatically
   category = input<string>('all');
 
   store = inject(EcommerceStore);
@@ -70,6 +71,7 @@ export default class ProductsGrid {
   categories = signal<string[]>(['all', 'electronics', 'clothing', 'accessories', 'home']);
 
   constructor() {
+    //whenever the value of category changes update the state of the category in the store
     this.store.setCategory(this.category);
   }
 }
