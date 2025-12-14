@@ -11,6 +11,12 @@ import {
 import { produce } from 'immer';
 import { Toaster } from './service/toaster';
 import { CartItem } from './models/cart';
+import { MatDialog } from '@angular/material/dialog';
+import { SignInDialog } from './components/sign-in-dialog/sign-in-dialog';
+import { SigInParams, SignUpParams, User } from './models/user';
+import { Router } from '@angular/router';
+import { Order } from './models/order';
+import { withStorageSync } from '@angular-architects/ngrx-toolkit';
 
 //Interface
 export type EcommerceState = {
@@ -18,6 +24,8 @@ export type EcommerceState = {
   category: string;
   wishListItems: Product[];
   cartItems: CartItem[];
+  user: User | undefined;
+  loading: boolean;
 };
 
 export const EcommerceStore = signalStore(
@@ -152,7 +160,14 @@ export const EcommerceStore = signalStore(
     category: 'all',
     wishListItems: [],
     cartItems: [],
+    user: undefined,
+    loading: false,
   } as EcommerceState),
+
+  withStorageSync({
+    key: 'modern-store',
+    select: ({ wishListItems, cartItems, user }) => ({ wishListItems, cartItems, user }),
+  }),
 
   //withComputed holds reactive values that needs to be re-rendered
   withComputed(({ category, products, wishListItems, cartItems }) => ({
@@ -167,95 +182,173 @@ export const EcommerceStore = signalStore(
     cartItemsCount: computed(() => cartItems().reduce((acc, item) => acc + item.quantity, 0)),
   })),
 
-  withMethods((store, toaster = inject(Toaster)) => ({
-    setCategory: signalMethod<string>((category: string) => {
-      patchState(store, { category });
-    }),
-    addToWishList: (product: Product) => {
-      // The 'produce' from immerjs makes a copy of the wishListItems
-      const updatedWishListItems = produce(store.wishListItems(), (draf) => {
-        if (!draf.find((p) => p.id === product.id)) {
-          draf.push(product);
-        }
-      });
-
-      patchState(store, { wishListItems: updatedWishListItems });
-      toaster.success('Product added to wishlist');
-    },
-
-    removeFromWishList: (product: Product) => {
-      patchState(store, {
-        wishListItems: store.wishListItems().filter((p) => p.id !== product.id),
-      });
-      toaster.success('Product removed from wishlist');
-    },
-
-    clearWishlist: () => {
-      patchState(store, {
-        wishListItems: [],
-      });
-      toaster.success(' All product removed from wishlist');
-    },
-
-    addToCart: (product: Product, quantity = 1) => {
-      //checking if the product already exist in the cartItems if it does not exist '-1' is returned
-      const existingItemIndex = store.cartItems().findIndex((i) => i.product.id === product.id);
-
-      const updatedCartItems = produce(store.cartItems(), (draft) => {
-        //In case there's already a product in the cardItems just update the quantity
-        if (existingItemIndex !== -1) {
-          draft[existingItemIndex].quantity += quantity; //Increase the quantity by 1
-          return; // after updating the quantity return
-        }
-
-        // Add product and quantity to cartItem
-        draft.push({
-          product: product,
-          quantity: quantity,
-        });
-      });
-
-      patchState(store, { cartItems: updatedCartItems });
-      toaster.success(existingItemIndex !== -1 ? 'Product added again' : 'Product added to cart');
-      console.log(store.cartItems());
-    },
-
-    setItemQuantity(params: { productId: string; quantity: number }) {
-      const index = store.cartItems().findIndex((c) => c.product.id === params.productId);
-      const updated = produce(store.cartItems(), (draft) => {
-        draft[index].quantity = params.quantity;
-      });
-
-      patchState(store, { cartItems: updated });
-    },
-
-    addAllWishListToCart: () => {
-      const updatedCartItems = produce(store.cartItems(), (draft) => {
-        store.wishListItems().forEach((p) => {
-          if (!draft.find((c) => c.product.id === p.id)) {
-            draft.push({ product: p, quantity: 1 });
+  withMethods(
+    (store, toaster = inject(Toaster), matDialog = inject(MatDialog), router = inject(Router)) => ({
+      setCategory: signalMethod<string>((category: string) => {
+        patchState(store, { category });
+      }),
+      addToWishList: (product: Product) => {
+        // The 'produce' from immerjs makes a copy of the wishListItems
+        const updatedWishListItems = produce(store.wishListItems(), (draf) => {
+          if (!draf.find((p) => p.id === product.id)) {
+            draf.push(product);
           }
         });
-      });
 
-      patchState(store, { cartItems: updatedCartItems, wishListItems: [] });
-    },
+        patchState(store, { wishListItems: updatedWishListItems });
+        toaster.success('Product added to wishlist');
+      },
 
-    moveWishlist: (product: Product) => {
-      const updatedCartItems = store.cartItems().filter((p) => p.product.id !== product.id);
-      const updatedWishListItems = produce(store.wishListItems(), (draft) => {
-        if (!draft.find((p) => p.id === product.id)) {
-          draft.push(product);
+      removeFromWishList: (product: Product) => {
+        patchState(store, {
+          wishListItems: store.wishListItems().filter((p) => p.id !== product.id),
+        });
+        toaster.success('Product removed from wishlist');
+      },
+
+      clearWishlist: () => {
+        patchState(store, {
+          wishListItems: [],
+        });
+        toaster.success(' All product removed from wishlist');
+      },
+
+      addToCart: (product: Product, quantity = 1) => {
+        //checking if the product already exist in the cartItems if it does not exist '-1' is returned
+        const existingItemIndex = store.cartItems().findIndex((i) => i.product.id === product.id);
+
+        const updatedCartItems = produce(store.cartItems(), (draft) => {
+          //In case there's already a product in the cardItems just update the quantity
+          if (existingItemIndex !== -1) {
+            draft[existingItemIndex].quantity += quantity; //Increase the quantity by 1
+            return; // after updating the quantity return
+          }
+
+          // Add product and quantity to cartItem
+          draft.push({
+            product: product,
+            quantity: quantity,
+          });
+        });
+
+        patchState(store, { cartItems: updatedCartItems });
+        toaster.success(existingItemIndex !== -1 ? 'Product added again' : 'Product added to cart');
+        console.log(store.cartItems());
+      },
+
+      setItemQuantity(params: { productId: string; quantity: number }) {
+        const index = store.cartItems().findIndex((c) => c.product.id === params.productId);
+        const updated = produce(store.cartItems(), (draft) => {
+          draft[index].quantity = params.quantity;
+        });
+
+        patchState(store, { cartItems: updated });
+      },
+
+      addAllWishListToCart: () => {
+        const updatedCartItems = produce(store.cartItems(), (draft) => {
+          store.wishListItems().forEach((p) => {
+            if (!draft.find((c) => c.product.id === p.id)) {
+              draft.push({ product: p, quantity: 1 });
+            }
+          });
+        });
+
+        patchState(store, { cartItems: updatedCartItems, wishListItems: [] });
+      },
+
+      moveWishlist: (product: Product) => {
+        const updatedCartItems = store.cartItems().filter((p) => p.product.id !== product.id);
+        const updatedWishListItems = produce(store.wishListItems(), (draft) => {
+          if (!draft.find((p) => p.id === product.id)) {
+            draft.push(product);
+          }
+        });
+
+        patchState(store, { wishListItems: updatedWishListItems, cartItems: updatedCartItems });
+      },
+
+      removeFromCart: (product: Product) => {
+        patchState(store, {
+          cartItems: store.cartItems().filter((c) => c.product.id !== product.id),
+        });
+      },
+
+      proceedToCheckout: () => {
+        matDialog.open(SignInDialog, {
+          disableClose: true,
+          data: {
+            checkout: true,
+          },
+        });
+      },
+
+      placeOrder: async () => {
+        patchState(store, { loading: true });
+
+        const user = store.user();
+
+        if (!user) {
+          toaster.error('Please login before continuering placing order');
+          patchState(store, { loading: false });
+          return;
         }
-      });
 
-      patchState(store, { wishListItems: updatedWishListItems, cartItems: updatedCartItems });
-    },
+        const order: Order = {
+          id: crypto.randomUUID(),
+          userId: user.id,
+          total: Math.round(
+            store.cartItems().reduce((acc, item) => acc + item.quantity * item.product.price, 0)
+          ),
+          items: store.cartItems(),
+          paymentStatus: 'success',
+        };
 
-    removeFromCart: (product: Product) => {
-      patchState(store, {
-        cartItems: store.cartItems().filter((c) => c.product.id !== product.id),
-      });
-    },
-  }))
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        patchState(store, { loading: false, cartItems: [] });
+        router.navigate(['order-success']);
+      },
+
+      signIn: ({ email, password, checkout, dialogId }: SigInParams) => {
+        patchState(store, {
+          user: {
+            id: '1',
+            email,
+            name: 'John Doe',
+            imageUrl: 'https://randomuser.me/api/portraits/men/1.jpg',
+          },
+        });
+
+        matDialog.getDialogById(dialogId)?.close();
+
+        if (checkout) {
+          router.navigate(['/checkout']);
+        }
+      },
+
+      signUp: ({ name, email, password, checkout, dialogId }: SignUpParams) => {
+        patchState(store, {
+          user: {
+            id: '1',
+            email,
+            name: 'John Doe',
+            imageUrl: 'https://randomuser.me/api/portraits/men/1.jpg',
+          },
+        });
+
+        matDialog.getDialogById(dialogId)?.close();
+
+        if (checkout) {
+          router.navigate(['/checkout']);
+        }
+      },
+
+      signOut: () => {
+        patchState(store, {
+          user: undefined,
+        });
+      },
+    })
+  )
 );
